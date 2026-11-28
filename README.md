@@ -6,6 +6,20 @@ The project goal is to make Jira issues editable as structured Markdown files,
 sync those files safely back to Jira, and retain a durable archive that can be
 used for analysis, agent workflows, and team process improvement.
 
+## Install a release
+
+Download the archive for your OS and architecture from the
+[GitHub releases page](https://github.com/jesperronn/jirafs/releases), verify
+it against `checksums.txt`, and put the `jirafs` binary on your PATH. Check the
+install with:
+
+```sh
+jirafs --version
+```
+
+Release binaries are built by `.github/workflows/release.yml` when a `v*` tag
+is pushed. See [CHANGELOG.md](CHANGELOG.md) for what changed.
+
 ## Run from a checkout
 
 Use `bin/jirafs` to run the current checkout. To put that launcher on PATH:
