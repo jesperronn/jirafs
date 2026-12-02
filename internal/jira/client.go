@@ -1024,7 +1024,7 @@ func describeBadSearchBody(resp *http.Response, raw []byte, parseErr error) stri
 	if len(snippet) > 120 {
 		snippet = snippet[:120] + "..."
 	}
-	return fmt.Sprintf("cannot parse search response: %v (HTTP %d, Content-Type %q, from %s, body starts: %q); "+
-		"Jira likely answered with a login/SSO page: check base_url and credentials with `jirafs doctor`",
+	return fmt.Sprintf("cannot parse search response: %v (HTTP %d, Content-Type %q, from %s, body starts: %q)\n\n"+
+		"Jira likely answered with a login/SSO page. Check base_url and credentials: `jirafs doctor`",
 		parseErr, resp.StatusCode, resp.Header.Get("Content-Type"), where, snippet)
 }

@@ -264,7 +264,7 @@ func runPullScope(cmdCtx stdcontext.Context, client jira.Client, settings *confi
 	startedAt := pullNow()
 	added, err := mirror.RefreshScope(stdcontext.Background(), client, scope, m)
 	if err != nil {
-		fmt.Fprintf(pullStderr, "jirafs pull: %v\n", err)
+		printErrorWithHint(pullStderr, "jirafs pull: ", err)
 		return 1
 	}
 
