@@ -12,8 +12,8 @@ import (
 )
 
 // RunHermetic is meant to be called from TestMain(m). It points HOME and
-// XDG_CONFIG_HOME at a fresh temp dir, clears every JIRAFS_* variable (notably
-// JIRAFS_ALLOW_LIVE_ENDPOINTS), runs the tests and cleans up, so no test can
+// XDG_CONFIG_HOME at a fresh temp dir, clears every JIRAFS_* variable, sets
+// JIRAFS_ALLOW_LIVE_ENDPOINTS=0, runs the tests and cleans up, so no test can
 // read real user settings or resolve real credentials.
 func RunHermetic(m *testing.M) {
 	os.Exit(RunHermeticCode(m))
@@ -45,6 +45,7 @@ func RunHermeticCode(m *testing.M) int {
 	for _, k := range []string{"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "http_proxy", "https_proxy", "all_proxy"} {
 		os.Unsetenv(k)
 	}
+	os.Setenv("JIRAFS_ALLOW_LIVE_ENDPOINTS", "0")
 	os.Setenv("NO_PROXY", "127.0.0.1,localhost,::1")
 	os.Setenv("no_proxy", "127.0.0.1,localhost,::1")
 	http.DefaultTransport = netguard.Wrap(http.DefaultTransport)

@@ -161,8 +161,10 @@ var resolveOPCommand = func(args ...string) ([]byte, error) {
 }
 
 func liveEndpointsAllowed() bool {
+	// Allowed by default; tests (and anyone else) opt out with
+	// JIRAFS_ALLOW_LIVE_ENDPOINTS=0.
 	v := strings.TrimSpace(os.Getenv("JIRAFS_ALLOW_LIVE_ENDPOINTS"))
-	return v == "1" || strings.EqualFold(v, "true") || strings.EqualFold(v, "yes")
+	return !(v == "0" || strings.EqualFold(v, "false") || strings.EqualFold(v, "no"))
 }
 
 // ResolveOPCredential reads one field from a 1Password item using the op CLI.
@@ -189,7 +191,7 @@ func ResolveOPCredential(ref CredentialRef) (ResolvedCredential, error) {
 	if !liveEndpointsAllowed() {
 		return ResolvedCredential{}, NewSettingError(
 			ErrCredentialResolve,
-			"1Password access is disabled by default; set JIRAFS_ALLOW_LIVE_ENDPOINTS=1 to allow it",
+			"1Password access is disabled by JIRAFS_ALLOW_LIVE_ENDPOINTS=0; unset it (or set it to 1) to allow it",
 			"credential_ref", "op://"+ref.Target,
 		)
 	}

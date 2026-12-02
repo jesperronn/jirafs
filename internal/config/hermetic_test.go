@@ -34,3 +34,13 @@ func TestLiveFlagNeverRunsRealCredentialCLI(t *testing.T) {
 		t.Fatal("external credential command was invoked")
 	}
 }
+
+func TestLiveEndpointsFlagDefaults(t *testing.T) {
+	if os.Getenv("JIRAFS_ALLOW_LIVE_ENDPOINTS") != "0" || liveEndpointsAllowed() {
+		t.Fatal("tests must run with JIRAFS_ALLOW_LIVE_ENDPOINTS=0")
+	}
+	t.Setenv("JIRAFS_ALLOW_LIVE_ENDPOINTS", "")
+	if !liveEndpointsAllowed() {
+		t.Fatal("empty flag should allow live endpoints")
+	}
+}
