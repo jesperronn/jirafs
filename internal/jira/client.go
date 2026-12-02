@@ -690,9 +690,13 @@ func (c *JiraClient) postSearch(ctx context.Context, path, jql string, body map[
 	case resp.StatusCode >= 400:
 		return nil, resp.StatusCode, mapHTTPErr(resp)
 	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 32<<20))
+	if err != nil {
+		return nil, resp.StatusCode, newTransportCause("cannot read search response: ", err)
+	}
 	var sr searchResponse
-	if err := json.NewDecoder(resp.Body).Decode(&sr); err != nil {
-		return nil, resp.StatusCode, NewUnknownErr("cannot parse search response: " + err.Error())
+	if err := json.Unmarshal(raw, &sr); err != nil {
+		return nil, resp.StatusCode, NewUnknownErr(describeBadSearchBody(resp, raw, err))
 	}
 	return &sr, resp.StatusCode, nil
 }
@@ -1007,4 +1011,20 @@ func (c *JiraClient) CreateIssue(ctx context.Context, issue *schema.Issue) (stri
 		return "", NewUnknownErr("cannot parse create response: missing issue key")
 	}
 	return created.Key, nil
+}
+
+// describeBadSearchBody explains a 2xx search reply that is not JSON, which
+// usually means an SSO/login page or proxy answered instead of Jira.
+func describeBadSearchBody(resp *http.Response, raw []byte, parseErr error) string {
+	where := ""
+	if resp.Request != nil && resp.Request.URL != nil {
+		where = resp.Request.URL.Redacted()
+	}
+	snippet := strings.Join(strings.Fields(string(raw)), " ")
+	if len(snippet) > 120 {
+		snippet = snippet[:120] + "..."
+	}
+	return fmt.Sprintf("cannot parse search response: %v (HTTP %d, Content-Type %q, from %s, body starts: %q); "+
+		"Jira likely answered with a login/SSO page: check base_url and credentials with `jirafs doctor`",
+		parseErr, resp.StatusCode, resp.Header.Get("Content-Type"), where, snippet)
 }
