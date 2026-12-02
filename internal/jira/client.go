@@ -586,6 +586,9 @@ func (c *JiraClient) SearchIssues(ctx context.Context, jql string) ([]*schema.Is
 	return c.searchStartAtPages(ctx, jql)
 }
 
+// errNonJSONSearch marks a 2xx search reply whose body is not JSON.
+var errNonJSONSearch = errors.New("search response is not JSON")
+
 // searchFallbackError signals that the token endpoint does not exist.
 type searchFallbackError struct{ status int }
 
@@ -610,6 +613,11 @@ func (c *JiraClient) searchTokenPages(ctx context.Context, jql string) ([]*schem
 		}
 		sr, status, err := c.postSearch(ctx, searchJQLPath, jql, body)
 		if err != nil {
+			// Jira Server/DC has no /rest/api/3: it may answer a login page
+			// (HTTP 200, HTML) instead of 404, so treat that like a 404.
+			if errors.Is(err, errNonJSONSearch) && c.searchMode.Load() == searchModeUnknown && token == "" {
+				return nil, &searchFallbackError{status: status}
+			}
 			if status == http.StatusNotFound || status == http.StatusGone {
 				if c.searchMode.Load() == searchModeUnknown && token == "" {
 					return nil, &searchFallbackError{status: status}
@@ -696,7 +704,9 @@ func (c *JiraClient) postSearch(ctx context.Context, path, jql string, body map[
 	}
 	var sr searchResponse
 	if err := json.Unmarshal(raw, &sr); err != nil {
-		return nil, resp.StatusCode, NewUnknownErr(describeBadSearchBody(resp, raw, err))
+		ce := NewUnknownErr(describeBadSearchBody(resp, raw, err))
+		ce.Cause = errNonJSONSearch
+		return nil, resp.StatusCode, ce
 	}
 	return &sr, resp.StatusCode, nil
 }

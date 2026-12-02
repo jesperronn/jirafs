@@ -50,6 +50,8 @@ type CredentialCheck struct {
 	AuthType          string
 	CredentialSummary string // "scheme://target" summary
 	ValidationError   string
+	BaseURL           string
+	Refs              []string // credential_refs as configured (references, not secrets)
 }
 
 // LiveProbeCheck holds the result of a live Jira API probe.
@@ -91,6 +93,8 @@ func BuildDoctorSnapshotFor(settings *config.Settings, cwd, project string) Doct
 		cc := CredentialCheck{
 			InstanceName: name,
 			AuthType:     inst.AuthType,
+			BaseURL:      inst.BaseURL,
+			Refs:         inst.CredentialRefs,
 		}
 
 		if len(inst.CredentialRefs) == 0 {
@@ -253,9 +257,25 @@ func RunDoctor(args []string) int {
 			} else {
 				fmt.Fprintf(doctorStdout, "  %s: FAIL — %s\n", name, cc.ValidationError)
 			}
+			fmt.Fprintf(doctorStdout, "    base_url:  %s\n", cc.BaseURL)
+			if cc.AuthType != "" {
+				fmt.Fprintf(doctorStdout, "    auth_type: %s\n", cc.AuthType)
+			}
+			for _, ref := range cc.Refs {
+				fmt.Fprintf(doctorStdout, "    credential_ref: %s\n", ref)
+			}
 		}
 	}
 	fmt.Fprintln(doctorStdout)
+
+	// Environment overrides that change client behavior.
+	if envs := jirafsEnvOverrides(); len(envs) > 0 {
+		fmt.Fprintln(doctorStdout, "Environment overrides:")
+		for _, e := range envs {
+			fmt.Fprintf(doctorStdout, "  %s\n", e)
+		}
+		fmt.Fprintln(doctorStdout)
+	}
 
 	// Live-probe checks.
 	fmt.Fprintln(doctorStdout, "Live Probes:")
@@ -356,4 +376,17 @@ func epicLinkReport(settings *config.Settings, project string) []string {
 		"      epic_link_field = \"customfield_10014\"",
 		"    or for one run: JIRAFS_EPIC_LINK_FIELD=customfield_10014 jirafs pull <KEY>",
 	}
+}
+
+// jirafsEnvOverrides lists the JIRAFS_* variables set in the environment
+// (names and values; credentials never travel through JIRAFS_* variables).
+func jirafsEnvOverrides() []string {
+	var out []string
+	for _, kv := range os.Environ() {
+		if strings.HasPrefix(kv, "JIRAFS_") {
+			out = append(out, kv)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
