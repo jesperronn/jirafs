@@ -358,6 +358,15 @@ var commandDocs = []CommandDoc{
 		},
 	},
 	{
+		Name:    "version",
+		Summary: "print the build version (also --version)",
+		Usage: Usage{
+			Synopsis:    []string{"version", "--version"},
+			Description: []string{"Prints one line with the build version, commit and Go version. Needs no config, credentials or network."},
+			Sections:    []UsageSection{flags()},
+		},
+	},
+	{
 		Name:    "docs",
 		Summary: "render generated documentation regions (maintainers only)",
 		Hidden:  true,

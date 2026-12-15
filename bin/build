@@ -3,8 +3,10 @@
 
 set -euo pipefail
 
-# Usage: bin/build [--help] [--output PATH]
+# Usage: bin/build [--help] [--version] [--output PATH]
 #   --help          Print usage and exit.
+#   --version       Print the version that would be embedded and exit (no build).
+#                   BUILD_VERSION overrides it; default: git describe --tags --always --dirty, else dev.
 #   --output PATH   Write binary to PATH (default: ./jirafs).
 
 usage() {
@@ -13,17 +15,23 @@ Usage: $(basename "$0") [OPTIONS]
 
 Options:
   --help          Show this help message and exit.
+  --version       Print the version that would be embedded and exit without building.
+                  BUILD_VERSION overrides it; default: git describe --tags --always --dirty, else dev.
   --output PATH   Write binary to PATH (default: ./jirafs).
 EOF
     exit 0
 }
 
 OUTPUT="./jirafs"
+SHOW_VERSION=0
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --help|-h)
             usage
+            ;;
+        --version)
+            SHOW_VERSION=1
             ;;
         --output)
             shift
@@ -44,7 +52,18 @@ done
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}"
 
-VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "dev")"
+if [ -n "${BUILD_VERSION:-}" ]; then
+    VERSION="${BUILD_VERSION}"
+else
+    VERSION="$(git describe --tags --always --dirty 2>/dev/null || echo "dev")"
+fi
+
+if [ "${SHOW_VERSION}" = 1 ]; then
+    printf '%s\n' "${VERSION}"
+    exit 0
+fi
+
+MODULE="$(go list -m)"
 
 echo "building jirafs ${VERSION} → ${OUTPUT}"
-go build -ldflags "-X main.version=${VERSION}" -o "${OUTPUT}" ./cmd/jirafs
+go build -trimpath -ldflags "-s -w -X ${MODULE}/internal/version.Version=${VERSION}" -o "${OUTPUT}" ./cmd/jirafs

@@ -15,6 +15,7 @@ mkdir -p "$proj/bin" "$tmp/tools" "$tmp/elsewhere" "$tmp/links"
 cp "$REPO_ROOT/bin/jirafs" "$REPO_ROOT/bin/build" "$proj/bin/"
 cat >"$tmp/tools/go" <<'GO'
 #!/usr/bin/env bash
+[[ "${1-}" == list ]] && { echo example.test/jirafs; exit 0; }
 printf 'build\n' >>"$BUILD_LOG"
 printf 'build stdout belongs on stderr\n'
 [[ "${FAIL_BUILD:-0}" == 0 ]] || exit 7
