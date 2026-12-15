@@ -7,10 +7,8 @@ import (
 
 	"github.com/jirafs/jirafs/internal/cli"
 	"github.com/jirafs/jirafs/internal/color"
+	"github.com/jirafs/jirafs/internal/version"
 )
-
-// version is set at build time via -ldflags "-X main.version=<value>".
-var version = "dev"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
@@ -30,8 +28,12 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "help", "--help", "-h":
 		printHelp(stdout)
 		return 0
-	case "--version", "-v":
-		fmt.Fprintln(stdout, "jirafs", version)
+	case "--version", "version":
+		if len(rest) > 0 && (rest[0] == "--help" || rest[0] == "-h") {
+			cli.PrintCommandHelp(stdout, "version")
+			return 0
+		}
+		fmt.Fprintln(stdout, version.Line("jirafs"))
 		return 0
 	case "board":
 		return cli.RunBoard(rest)

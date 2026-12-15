@@ -16,6 +16,7 @@ chmod +x "$proj/bin/jirafs"
 cp "$proj/bin/jirafs" "$tmp/original-launcher"
 cat >"$tmp/tools/go" <<'GO'
 #!/usr/bin/env bash
+[[ "${1-}" == list ]] && { echo example.test/jirafs; exit 0; }
 while [[ $# -gt 0 ]]; do
     if [[ "$1" == -o ]]; then output="$2"; break; fi
     shift

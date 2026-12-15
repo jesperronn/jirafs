@@ -86,13 +86,35 @@ func TestVersionFlag(t *testing.T) {
 	}
 }
 
-func TestShortVersionFlag(t *testing.T) {
-	output := runMainHelper(t, "-v")
-	if !strings.Contains(output.stderr, "jirafs") {
-		t.Fatalf("stderr = %q, want 'jirafs'", output.stderr)
+func TestVersionCommand(t *testing.T) {
+	output := runMainHelper(t, "version")
+	if !strings.HasPrefix(output.stderr, "jirafs ") || output.exitCode != 0 {
+		t.Fatalf("output = %q, exit %d", output.stderr, output.exitCode)
 	}
-	if output.exitCode != 0 {
-		t.Fatalf("exitCode = %d, want 0", output.exitCode)
+}
+
+func TestShortVersionFlagIsRemoved(t *testing.T) {
+	output := runMainHelper(t, "-v")
+	if output.exitCode != 2 {
+		t.Fatalf("exitCode = %d, want 2", output.exitCode)
+	}
+}
+
+// bin/build embeds the version with -ldflags; --version and the version command work without a config or
+// credentials and print it.
+func TestExecutableReportsTheEmbeddedVersion(t *testing.T) {
+	binary := filepath.Join(t.TempDir(), "jirafs")
+	flag := "-X github.com/jirafs/jirafs/internal/version.Version=v7.6.5-test"
+	if output, err := exec.Command("go", "build", "-ldflags", flag, "-o", binary, ".").CombinedOutput(); err != nil {
+		t.Fatalf("build: %v\n%s", err, output)
+	}
+	for _, args := range [][]string{{"--version"}, {"version"}} {
+		command := exec.Command(binary, args...)
+		command.Env = []string{}
+		out, err := command.Output()
+		if err != nil || !strings.HasPrefix(string(out), "jirafs v7.6.5-test (") {
+			t.Errorf("%v: %q %v", args, out, err)
+		}
 	}
 }
 

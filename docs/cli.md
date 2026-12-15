@@ -27,6 +27,7 @@ It must be usable without Codex or another agent layer.
 | `jirafs archive list` | list archived issue snapshots |
 | `jirafs use` | update remembered project context |
 | `jirafs help` | show this help message |
+| `jirafs version` | print the build version (also --version) |
 <!-- END GENERATED -->
 
 Per-command usage and flags, generated from the command registry in
@@ -343,6 +344,21 @@ jirafs help
 ```
 
 Lists all commands. Run "jirafs <command> --help" for one command.
+
+### `jirafs version`
+
+print the build version (also --version)
+
+```text
+jirafs version
+jirafs --version
+```
+
+Prints one line with the build version, commit and Go version. Needs no config, credentials or network.
+
+Flags:
+
+- `--help, -h`: show this help message
 <!-- END GENERATED -->
 
 ## Init

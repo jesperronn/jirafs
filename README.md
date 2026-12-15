@@ -14,7 +14,7 @@ it against `checksums.txt`, and put the `jirafs` binary on your PATH. Check the
 install with:
 
 ```sh
-jirafs --version
+jirafs --version   # or: jirafs version
 ```
 
 Release binaries are built by `.github/workflows/release.yml` when a `v*` tag
@@ -333,6 +333,7 @@ command registry; edit `internal/cli/commands.go` and run `bin/gendocs`.
 | `jirafs archive list` | list archived issue snapshots |
 | `jirafs use` | update remembered project context |
 | `jirafs help` | show this help message |
+| `jirafs version` | print the build version (also --version) |
 <!-- END GENERATED -->
 
 ## Creating Issues With An AI

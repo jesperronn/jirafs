@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- `jirafs --version` and `jirafs version` print the build version, commit and Go version; the `-v` alias is removed.
+  `bin/build --version` prints the version that would be embedded, and `BUILD_VERSION` overrides it.
+
 ## 1.0.0 - 2026-11-28
 
 First stable release. `jirafs` mirrors Jira issues as Markdown files, shows what
