@@ -1,91 +1,50 @@
 #!/usr/bin/env bash
-# workflows — print the commands for each maintainer workflow. Prints only, runs nothing.
+# workflows — list project commands by phase without executing them.
 set -euo pipefail
+export LC_ALL=C # keep the glob order independent of the user's locale
 
-usage() {
-    cat <<'USAGE'
-Usage: bin/workflows [commands|setup|test|lint|release]
+case "${1-}" in
+  -h | --help)
+    printf '%s\n' 'Usage: bin/workflows [COMMAND]' 'List commands in workflow order without running them.'
+    exit 0
+    ;;
+esac
+[[ $# -le 1 ]] || exit 2
+filter="${1-}"
+dir="$(cd "${BASH_SOURCE[0]%/*}" && pwd -P)"
+listed=" "
+found=0
 
-Print the commands for a workflow (no argument: all). Only prints; runs nothing.
-Exit: 0 ok, 2 unknown workflow.
-USAGE
+show_phase() {
+  local phase="$1" entry name file description heading=0
+  shift
+  for entry in "$@"; do
+    name="${entry##*/}"
+    if [[ "$phase" == other ]]; then
+      [[ "$listed" != *" $name "* ]] || continue
+    else
+      listed+="$name "
+    fi
+    [[ -z "$filter" || "$filter" == "$name" ]] || continue
+    file="$dir/$name"
+    [[ -f "$file" && -x "$file" && "$name" != *.test.sh ]] || continue
+    description="$(grep -Im1 -F "# $name — " "$file")" || continue
+    [[ "$description" == "# $name — "* ]] || continue
+    if [[ "$heading" == 0 ]]; then
+      [[ "$found" == 0 ]] || printf '\n'
+      printf '== %s ==\n' "$phase"
+      heading=1
+    fi
+    printf '  %-22s %s\n' "bin/$name" "${description#* — }"
+    found=1
+  done
 }
 
-# commands: list every script in bin/ with the description from its
-# "# <name> — <text>" line, so the list cannot go stale.
-commands() {
-    local dir f name desc
-    dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
-    echo "== commands =="
-    for f in "${dir}"/*; do
-        [[ -f "${f}" && -x "${f}" && "$(head -c 2 "${f}")" == "#!" ]] || continue
-        name="${f##*/}"
-        [[ "${name}" == *.test.sh ]] && continue
-        desc="$(grep -m1 "^# ${name} — " "${f}" | cut -d' ' -f4- || true)"
-        printf '  %-16s %s\n' "${name}" "${desc:-(no description line)}"
-    done
-}
+# Command order within each phase is intentional.
+show_phase setup setup install
+show_phase develop build jirafs gendocs lint test verify-harness
+show_phase integrate handoff
+show_phase release changelog release
+show_phase other "$dir"/*
 
-setup() {
-    cat <<'EOT'
-== setup ==
-  bin/setup --check          # verify go, python3, git; changes nothing
-  bin/setup                  # same checks, then offline vendor check; idempotent
-  bin/build                  # build a standalone ./jirafs snapshot
-  bin/jirafs --help           # run this checkout through the Go build cache
-EOT
-}
-
-test_() {
-    cat <<'EOT'
-== test ==
-  bin/test                   # shell fixtures, Go tests, coverage gate, isolation proof
-  bin/test PATH              # one file or directory (Go package scope)
-  bin/test --no-coverage     # quick iteration; CI runs the full gate
-  bin/verify-harness         # self-tests of bin/ scripts
-EOT
-}
-
-lint() {
-    cat <<'EOT'
-== lint ==
-  bin/lint                   # whole repo: gofmt, tools/lint_repo.py, gendocs --check
-  bin/lint --autofix PATH... # gofmt -w the given Go paths
-  bin/gendocs                # regenerate generated doc regions; --check only diffs
-EOT
-}
-
-release() {
-    cat <<'EOT'
-== release and integration ==
-  bin/handoff                # rebase onto main, run bin/lint + bin/test; never merges
-  bin/install [--prefix DIR] # install a binary snapshot to DIR/bin (default ~/go)
-  bin/install --link         # link the checkout launcher; --help covers replacements
-  bin/live-throwaway KEY     # by hand only: writes to ONE live Jira story
-  release: none (no changelog, tagging or deploy scripts)
-EOT
-}
-
-main() {
-    case "${1-all}" in
-        -h | --help) usage ;;
-        commands) commands ;;
-        setup) setup ;;
-        test) test_ ;;
-        lint) lint ;;
-        release) release ;;
-        all)
-            commands
-            setup
-            test_
-            lint
-            release
-            ;;
-        *)
-            usage >&2
-            exit 2
-            ;;
-    esac
-}
-
-main "$@"
+[[ "$found" == 1 ]] || { printf '%s\n' 'No matching command.' >&2; exit 2; }

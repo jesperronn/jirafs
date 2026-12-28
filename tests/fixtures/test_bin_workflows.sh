@@ -18,16 +18,11 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "${tmp}/bin/nodesc"
 printf '#!/usr/bin/env bash\n# beta — skipped test.\n' > "${tmp}/bin/beta.test.sh"
 chmod +x "${tmp}"/bin/*
 
-out="$("${tmp}/bin/workflows" commands)"
-has "${out}" "alpha            does alpha things." "scraped description"; pass "scrapes the description line"
-has "${out}" "nodesc           (no description line)" "fallback"; pass "flags a script without a description"
+out="$("${tmp}/bin/workflows")"
+has "${out}" "== other ==" "unclassified phase"
+has "${out}" "does alpha things." "scraped description"; pass "scrapes the description line"
+case "${out}" in *nodesc*) fail "script without a description listed" ;; esac; pass "skips a script without a description"
 case "${out}" in *beta*) fail "test.sh listed" ;; esac; pass "skips *.test.sh"
-
-all="$("${tmp}/bin/workflows")"
-for s in "== commands ==" "== setup ==" "== test ==" "== lint ==" "== release and integration ==" "bin/handoff" "bin/lint"; do
-    has "${all}" "${s}" "section"
-done
-pass "default prints every section, with handoff under release"
 
 "${tmp}/bin/workflows" --help >/dev/null || fail "--help exit"
 pass "--help exits 0"
@@ -37,7 +32,11 @@ rc=0
 [ "${rc}" -eq 2 ] || fail "unknown workflow exit ${rc}"
 pass "unknown workflow exits 2"
 
-# Every real bin/ script carries a description line.
-real="$("${REPO_ROOT}/bin/workflows" commands)"
-case "${real}" in *"(no description line)"*) fail "a repo bin/ script lacks '# name — text'" ;; esac
-pass "every repo bin/ script has a description line"
+# Every real bin/ script is listed, so each carries a description line.
+real="$("${REPO_ROOT}/bin/workflows")"
+for s in "== setup ==" "== develop ==" "== integrate ==" "== release =="; do has "${real}" "${s}" "phase"; done
+for f in "${REPO_ROOT}"/bin/*; do
+    [[ -f "${f}" && -x "${f}" ]] || continue
+    has "${real}" "bin/${f##*/} " "a bin/ script lacks '# name — text'"
+done
+pass "every repo bin/ script is listed by phase"

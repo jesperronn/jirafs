@@ -20,6 +20,10 @@ jirafs --version   # or: jirafs version
 Release binaries are built by `.github/workflows/release.yml` when a `v*` tag
 is pushed. See [CHANGELOG.md](CHANGELOG.md) for what changed.
 
+To release, write the notes under `## [Unreleased]` in the changelog, then run
+`bin/release` (`--dry-run` first to see the steps). `bin/workflows` lists all
+project commands by phase.
+
 ## Run from a checkout
 
 Use `bin/jirafs` to run the current checkout. To put that launcher on PATH:

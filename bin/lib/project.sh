@@ -1,0 +1,131 @@
+# shellcheck shell=bash
+# project.sh — shared helpers for bin/ commands: ecosystem detection, step runner.
+# Source it from bin/<command> (run those by path: bin/test); do not run it. Needs bash 3.2+.
+
+# Exit codes. One set per project; change EX_USAGE to 64 if the project already uses it.
+EX_FAILED=1
+EX_USAGE=2
+EX_TOOL_MISSING=9
+
+PROJECT_ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd -P)"
+DRY_RUN="${DRY_RUN:-0}"
+
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+  C_BOLD=$'\e[1m' C_RED=$'\e[31m' C_GREEN=$'\e[32m' C_DIM=$'\e[2m' C_0=$'\e[0m'
+else
+  C_BOLD="" C_RED="" C_GREEN="" C_DIM="" C_0=""
+fi
+
+# Ecosystems (groups). Add one here and in group_detected plus the commands.
+ALL_GROUPS="go"
+SELECTED_GROUPS=()
+
+die_usage() {
+  printf '%s: %s\n' "$(basename "$0")" "$1" >&2
+  printf "Try '%s --help'.\n" "$(basename "$0")" >&2
+  exit "$EX_USAGE"
+}
+
+# --- detection ---------------------------------------------------------------
+
+has_file() { [[ -e "$PROJECT_ROOT/$1" ]]; }
+
+group_detected() {
+  case "$1" in
+    go) has_file go.mod ;;
+    *) return 1 ;;
+  esac
+}
+
+select_group_flag() {
+  case "${1#--}" in
+    go) SELECTED_GROUPS+=("${1#--}") ;;
+    *) return 1 ;;
+  esac
+}
+
+group_selected() {
+  [[ ${#SELECTED_GROUPS[@]} -eq 0 || " ${SELECTED_GROUPS[*]-} " == *" $1 "* ]]
+}
+
+# Print the groups to act on: the selected ones, else every detected one.
+groups_to_run() {
+  local g
+  if [[ ${#SELECTED_GROUPS[@]} -gt 0 ]]; then
+    printf '%s\n' "${SELECTED_GROUPS[@]}"
+  else
+    for g in $ALL_GROUPS; do group_detected "$g" && echo "$g"; done
+  fi
+  return 0
+}
+
+join_csv() {
+  local IFS=,
+  echo "$*"
+}
+
+# --- paths -------------------------------------------------------------------
+
+# Print PATH relative to the project root ('.' for the root itself). Fails when it does not exist.
+root_rel() {
+  local p="$1" abs
+  if [[ -d "$p" ]]; then
+    abs="$(cd "$p" && pwd -P)"
+  elif [[ -e "$p" ]]; then
+    abs="$(cd "$(dirname "$p")" && pwd -P)/$(basename "$p")"
+  else
+    return 1
+  fi
+  if [[ "$abs" == "$PROJECT_ROOT" ]]; then
+    echo .
+  else
+    printf '%s\n' "${abs#"$PROJECT_ROOT"/}"
+  fi
+}
+
+# --- steps -------------------------------------------------------------------
+
+STEP_SUMMARY=()
+RESULT=0
+
+record_step() {
+  local color="$C_GREEN"
+  case "$2" in
+    FAIL) color="$C_RED"; RESULT="$EX_FAILED" ;;
+    MISSING) color="$C_RED"; [[ "$RESULT" != 0 ]] || RESULT="$EX_TOOL_MISSING" ;;
+    skip) color="$C_DIM" ;;
+  esac
+  STEP_SUMMARY+=("$(printf '%s%-7s%s %s' "$color" "$2" "$C_0" "$1")")
+}
+
+# run_step NAME CMD [ARGS...]: run in the project root, never abort the batch.
+# Exit 127 (command not found) counts as a missing tool. --dry-run only prints.
+run_step() {
+  local name="$1" rc=0
+  shift
+  printf '%s==> %s%s\n' "$C_BOLD" "$name" "$C_0"
+  if [[ "$DRY_RUN" == 1 ]]; then
+    printf '+'
+    printf ' %q' "$@"
+    printf '\n'
+    record_step "$name" ok
+    return 0
+  fi
+  (cd "$PROJECT_ROOT" && "$@") || rc=$?
+  case "$rc" in
+    0) record_step "$name" ok ;;
+    127) record_step "$name" MISSING ;;
+    *) record_step "$name" FAIL ;;
+  esac
+}
+
+skip_step() {
+  printf '%s==> %s%s\n    skipped: %s\n' "$C_BOLD" "$1" "$C_0" "$2"
+  record_step "$1" skip
+}
+
+print_summary() {
+  printf '\n'
+  [[ ${#STEP_SUMMARY[@]} -eq 0 ]] || printf '%s\n' "${STEP_SUMMARY[@]}"
+  return "$RESULT"
+}
